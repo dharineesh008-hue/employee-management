@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Employee Management System</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f9;
+      margin: 0;
+      padding: 20px;
+      color: #333;
+    }
+    h1 {
+      text-align: center;
+      color: #2c3e50;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+    form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    input, button {
+      padding: 8px;
+      font-size: 14px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+    button {
+      cursor: pointer;
+      background: #3498db;
+      color: #fff;
+      border: none;
+    }
+    button:hover { background: #2980b9; }
+    .btn-cancel { background: #7f8c8d; }
+    .btn-cancel:hover { background: #626f70; }
+    .btn-edit { background: #f39c12; }
+    .btn-edit:hover { background: #d68910; }
+    .btn-delete { background: #e74c3c; }
+    .btn-delete:hover { background: #c0392b; }
+    .btn-small {
+      padding: 4px 8px;
+      font-size: 12px;
+      margin-right: 4px;
+    }
+    .form-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 10px;
+    }
+    .message {
+      grid-column: 1 / -1;
+      font-size: 13px;
+      min-height: 16px;
+    }
+    .error { color: #e74c3c; }
+    .search {
+      width: 100%;
+      margin-bottom: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      padding: 10px;
+      border-bottom: 1px solid #ddd;
+      text-align: left;
+      font-size: 14px;
+    }
+    th {
+      background: #2c3e50;
+      color: #fff;
+    }
+    tr:hover { background: #f1f5f9; }
+    .empty {
+      text-align: center;
+      color: #888;
+      padding: 20px;
+    }
+    .count {
+      font-size: 13px;
+      color: #666;
+      margin-top: 10px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Employee Management System</h1>
+
+  <form id="employeeForm">
+    <input type="hidden" id="empId">
+    <input type="text" id="name" placeholder="Full Name" required>
+    <input type="email" id="email" placeholder="Email" required>
+    <input type="text" id="department" placeholder="Department" required>
+    <input type="text" id="position" placeholder="Position" required>
+    <input type="number" id="salary" placeholder="Salary" min="0" step="any" required>
+    <input type="date" id="joinDate" required>
+    <div class="form-actions">
+      <button type="submit" id="submitBtn">Add Employee</button>
+      <button type="button" id="cancelBtn" class="btn-cancel" style="display: none;">Cancel</button>
+    </div>
+    <div class="message" id="formMessage"></div>
+  </form>
+
+  <input type="text" class="search" id="searchInput" placeholder="Search by name, department or position...">
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Email</th>
+          <th>Department</th>
+          <th>Position</th>
+          <th>Salary</th>
+          <th>Joined</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="employeeTable"></tbody>
+    </table>
+  </div>
+
+  <div class="empty" id="emptyMsg"></div>
+  <div class="count" id="countMsg"></div>
+</div>
+
+<script>
+  // Data storage (in memory; resets when the page is refreshed)
+  var employees = [];
+  var nextId = 1;
+  var editingId = null;
+
+  // Elements
+  var form = document.getElementById("employeeForm");
+  var empIdInput = document.getElementById("empId");
+  var nameInput = document.getElementById("name");
+  var emailInput = document.getElementById("email");
+  var departmentInput = document.getElementById("department");
+  var positionInput = document.getElementById("position");
+  var salaryInput = document.getElementById("salary");
+  var joinDateInput = document.getElementById("joinDate");
+  var submitBtn = document.getElementById("submitBtn");
+  var cancelBtn = document.getElementById("cancelBtn");
+  var formMessage = document.getElementById("formMessage");
+  var searchInput = document.getElementById("searchInput");
+  var tableBody = document.getElementById("employeeTable");
+  var emptyMsg = document.getElementById("emptyMsg");
+  var countMsg = document.getElementById("countMsg");
+
+  // Escape text so it displays safely in the table
+  function escapeHtml(text) {
+    return String(text)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  // Show the employees in the table
+  function renderTable() {
+    var keyword = searchInput.value.trim().toLowerCase();
+    var filtered = employees.filter(function (emp) {
+      return (
+        emp.name.toLowerCase().indexOf(keyword) !== -1 ||
+        emp.department.toLowerCase().indexOf(keyword) !== -1 ||
+        emp.position.toLowerCase().indexOf(keyword) !== -1
+      );
+    });
+
+    tableBody.innerHTML = "";
+
+    filtered.forEach(function (emp, index) {
+      var row = document.createElement("tr");
+      row.innerHTML =
+        "<td>" + (index + 1) + "</td>" +
+        "<td>" + escapeHtml(emp.name) + "</td>" +
+        "<td>" + escapeHtml(emp.email) + "</td>" +
+        "<td>" + escapeHtml(emp.department) + "</td>" +
+        "<td>" + escapeHtml(emp.position) + "</td>" +
+        "<td>" + Number(emp.salary).toFixed(2) + "</td>" +
+        "<td>" + escapeHtml(emp.joinDate) + "</td>" +
+        "<td>" +
+          '<button class="btn-small btn-edit" onclick="editEmployee(' + emp.id + ')">Edit</button>' +
+          '<button class="btn-small btn-delete" onclick="deleteEmployee(' + emp.id + ')">Delete</button>' +
+        "</td>";
+      tableBody.appendChild(row);
+    });
+
+    if (employees.length === 0) {
+      emptyMsg.textContent = "No employees added yet.";
+    } else if (filtered.length === 0) {
+      emptyMsg.textContent = "No employees match your search.";
+    } else {
+      emptyMsg.textContent = "";
+    }
+
+    countMsg.textContent = "Showing " + filtered.length + " of " + employees.length + " employee(s)";
+  }
+
+  // Check the form values and return an error message, or an empty string if valid
+  function validate() {
+    if (nameInput.value.trim() === "") {
+      return "Please enter the employee's name.";
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value.trim())) {
+      return "Please enter a valid email address.";
+    }
+    if (departmentInput.value.trim() === "" || positionInput.value.trim() === "") {
+      return "Department and position are required.";
+    }
+    if (salaryInput.value === "" || Number(salaryInput.value) < 0) {
+      return "Please enter a valid salary.";
+    }
+    if (joinDateInput.value === "") {
+      return "Please select a joining date.";
+    }
+    return "";
+  }
+
+  // Clear the form and go back to "Add" mode
+  function resetForm() {
+    form.reset();
+    empIdInput.value = "";
+    editingId = null;
+    submitBtn.textContent = "Add Employee";
+    cancelBtn.style.display = "none";
+    formMessage.textContent = "";
+    formMessage.className = "message";
+  }
+
+  // Add or update an employee when the form is submitted
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+
+    var errorText = validate();
+    if (errorText !== "") {
+      formMessage.textContent = errorText;
+      formMessage.className = "message error";
+      return;
+    }
+
+    var data = {
+      name: nameInput.value.trim(),
+      email: emailInput.value.trim(),
+      department: departmentInput.value.trim(),
+      position: positionInput.value.trim(),
+      salary: Number(salaryInput.value),
+      joinDate: joinDateInput.value
+    };
+
+    if (editingId === null) {
+      data.id = nextId;
+      nextId++;
+      employees.push(data);
+      formMessage.textContent = "Employee added successfully.";
+    } else {
+      for (var i = 0; i < employees.length; i++) {
+        if (employees[i].id === editingId) {
+          data.id = editingId;
+          employees[i] = data;
+          break;
+        }
+      }
+      formMessage.textContent = "Employee updated successfully.";
+    }
+
+    formMessage.className = "message";
+    resetForm();
+    formMessage.textContent = data.id ? formMessage.textContent : "";
+    renderTable();
+  });
+
+  // Put the selected employee's details into the form
+  function editEmployee(id) {
+    for (var i = 0; i < employees.length; i++) {
+      if (employees[i].id === id) {
+        var emp = employees[i];
+        editingId = id;
+        empIdInput.value = id;
+        nameInput.value = emp.name;
+        emailInput.value = emp.email;
+        departmentInput.value = emp.department;
+        positionInput.value = emp.position;
+        salaryInput.value = emp.salary;
+        joinDateInput.value = emp.joinDate;
+        submitBtn.textContent = "Update Employee";
+        cancelBtn.style.display = "inline-block";
+        formMessage.textContent = "";
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        break;
+      }
+    }
+  }
+
+  // Remove an employee after confirmation
+  function deleteEmployee(id) {
+    if (!confirm("Are you sure you want to delete this employee?")) {
+      return;
+    }
+    employees = employees.filter(function (emp) {
+      return emp.id !== id;
+    });
+    if (editingId === id) {
+      resetForm();
+    }
+    renderTable();
+  }
+
+  cancelBtn.addEventListener("click", resetForm);
+  searchInput.addEventListener("input", renderTable);
+
+  // Start with an empty table
+  renderTable();
+</script>
+
+</body>
+</html>
