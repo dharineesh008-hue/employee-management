@@ -183,7 +183,6 @@
     var filtered = employees.filter(function (emp) {
       return (
         emp.name.toLowerCase().indexOf(keyword) !== -1 ||
-        emp.department.toLowerCase().indexOf(keyword) !== -1 ||
         emp.position.toLowerCase().indexOf(keyword) !== -1
       );
     });
